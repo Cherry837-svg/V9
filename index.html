@@ -1,0 +1,1409 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta id="theme-color-meta" name="theme-color" content="#000000">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Живой блокнот</title>
+
+  <!-- MQTT over WebSocket. Оригинальный брокер и топик RTN-002 сохранены для полной совместимости -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+  <style>
+    :root,
+    [data-theme="karaoke"] {
+      --bg-main: #000000;
+      --bg-toolbar: #0a0c1a;
+      --border-color: #162266;
+      --text-main: #ffffff;
+      --text-title: #ffffff;
+      --text-muted: #7b8cff;
+      --badge-bg: #0022ff;
+      --badge-text: #ffffff;
+      --active-bg: #131c4d;
+      --danger-color: #ff5c5c;
+      --status-bg: rgba(10, 12, 26, 0.92);
+    }
+
+    [data-theme="paper"] {
+      --bg-main: #f4f1ea;
+      --bg-toolbar: #ebe6dc;
+      --border-color: #dcd5c7;
+      --text-main: #262626;
+      --text-title: #141414;
+      --text-muted: #706b61;
+      --badge-bg: #262626;
+      --badge-text: #f4f1ea;
+      --active-bg: #e6e0d3;
+      --danger-color: #8c3b3b;
+      --status-bg: rgba(235, 230, 220, 0.92);
+    }
+
+    [data-theme="white"] {
+      --bg-main: #ffffff;
+      --bg-toolbar: #f5f5f5;
+      --border-color: #e0e0e0;
+      --text-main: #1f1f1f;
+      --text-title: #000000;
+      --text-muted: #666666;
+      --badge-bg: #1f1f1f;
+      --badge-text: #ffffff;
+      --active-bg: #eeeeee;
+      --danger-color: #a32a2a;
+      --status-bg: rgba(245, 245, 245, 0.92);
+    }
+
+    [data-theme="mint"] {
+      --bg-main: #e8f0e8;
+      --bg-toolbar: #dce6dc;
+      --border-color: #c8d6c8;
+      --text-main: #1e291e;
+      --text-title: #0f170f;
+      --text-muted: #586958;
+      --badge-bg: #1e291e;
+      --badge-text: #e8f0e8;
+      --active-bg: #d0ded0;
+      --danger-color: #8c3b3b;
+      --status-bg: rgba(220, 230, 220, 0.92);
+    }
+
+    [data-theme="dark"] {
+      --bg-main: #181818;
+      --bg-toolbar: #222222;
+      --border-color: #333333;
+      --text-main: #d8d4cc;
+      --text-title: #f0ece1;
+      --text-muted: #8a867e;
+      --badge-bg: #d8d4cc;
+      --badge-text: #181818;
+      --active-bg: #2a2a2a;
+      --danger-color: #d46a6a;
+      --status-bg: rgba(34, 34, 34, 0.92);
+    }
+
+    /* Размеры шрифта */
+    body[data-font="small"] {
+      --editor-font-size: 18px;
+      --title-font-size: 22px;
+      --karaoke-stroke: 2px;
+    }
+
+    body[data-font="medium"] {
+      --editor-font-size: 23px;
+      --title-font-size: 27px;
+      --karaoke-stroke: 2.6px;
+    }
+
+    body[data-font="large"] {
+      --editor-font-size: 28px;
+      --title-font-size: 32px;
+      --karaoke-stroke: 3.2px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Georgia, serif;
+      overflow: hidden;
+      transition: background-color 0.2s, color 0.2s;
+    }
+
+    .screen {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* --- ПЛАВАЮЩИЙ ИНДИКАТОР СТАТУСА СИНХРОНИЗАЦИИ --- */
+    #status-bar  {  
+      display: none; /* Эта строчка полностью скроет надпись и точку */
+      position: fixed;
+      /* ... остальной код можно не трогать ... */
+    }
+
+      position: fixed;
+      bottom: 12px;
+      right: 12px;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 16px;
+      color: #76ff03;
+      background: rgba(5, 3, 0, 0.886);
+      padding: 6px 12px;
+      border-radius: 20px;
+      pointer-events: none;
+    }
+
+      position: fixed;
+      top: 12px;
+      right: 14px;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-main);
+      background: var(--status-bg);
+      border: 1px solid var(--border-color);
+      padding: 5px 11px;
+      border-radius: 20px;
+      pointer-events: none;
+      backdrop-filter: blur(4px);
+    }
+
+    #dot {
+      width: 8px;
+      height: 8px;
+      flex: 0 0 8px;
+      border-radius: 50%;
+      background-color: #ef4444;
+    }
+
+    #dot.online {
+      background-color: #10b981;
+      box-shadow: 0 0 8px #10b981;
+    }
+
+    #dot.saving {
+      background-color: #f59e0b;
+      box-shadow: 0 0 8px #f59e0b;
+    }
+
+    /* --- ЭКРАН 1: СПИСОК СТРАНИЦ --- */
+    #notes-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 48px 16px 16px 16px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .note-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 12px;
+      margin-bottom: 8px;
+      border-radius: 10px;
+      background-color: var(--bg-main);
+      border: 1px solid var(--border-color);
+      cursor: pointer;
+      transition: transform 0.1s, background-color 0.15s;
+    }
+
+    .note-item:active {
+      transform: scale(0.99);
+      background-color: var(--active-bg);
+    }
+
+    .page-badge {
+      flex-shrink: 0;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background-color: var(--badge-bg);
+      color: var(--badge-text);
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .note-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .note-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text-title);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 3px;
+    }
+
+    .note-preview {
+      font-size: 14px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--text-muted);
+      margin-top: 35%;
+      font-size: 17px;
+      line-height: 1.5;
+    }
+
+    /* --- ЭКРАН 2: РЕДАКТОР СТРАНИЦЫ --- */
+    .editor-wrapper {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      background-color: var(--bg-main);
+    }
+
+    #editor-badge {
+      position: absolute;
+      top: 44px;
+      left: 18px;
+      pointer-events: none;
+    }
+
+    #editor {
+      flex: 1;
+      width: 100%;
+      padding: 44px 20px 20px 64px;
+      background: transparent;
+      border: none;
+      outline: none;
+      resize: none;
+      font-size: var(--editor-font-size, 23px);
+      line-height: 1.6;
+      color: var(--text-main);
+      caret-color: var(--text-main);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    #editor::first-line {
+      font-size: var(--title-font-size, 27px);
+      font-weight: 700;
+      color: var(--text-title);
+      line-height: 36px;
+    }
+
+    #editor::placeholder {
+      color: var(--text-muted);
+      opacity: 0.65;
+      font-size: var(--editor-font-size, 23px);
+      font-weight: normal;
+    }
+
+    /* --- ЭФФЕКТ СИНЕЙ ОБВОДКИ КАК НА ФОТО (ТЕМА KARAOKE) --- */
+    body[data-theme="karaoke"] #editor,
+    #editor-screen[data-theme="karaoke"] #editor {
+      font-family: Arial, Helvetica, sans-serif;
+      font-weight: 700;
+      color: #ffffff;
+      -webkit-text-stroke: var(--karaoke-stroke, 2.6px) #0022ff;
+      paint-order: stroke fill;
+      text-shadow: 0 0 6px rgba(0, 34, 255, 0.9);
+      caret-color: #ffffff;
+    }
+
+    body[data-theme="karaoke"] #editor::first-line,
+    #editor-screen[data-theme="karaoke"] #editor::first-line {
+      -webkit-text-stroke: calc(var(--karaoke-stroke, 2.6px) + 0.6px) #0022ff;
+      paint-order: stroke fill;
+      text-shadow: 0 0 8px rgba(0, 34, 255, 0.95);
+    }
+
+    body[data-theme="karaoke"] #editor::placeholder,
+    #editor-screen[data-theme="karaoke"] #editor::placeholder {
+      -webkit-text-stroke: 1.5px #0018a8;
+      paint-order: stroke fill;
+      color: #cfd6ff;
+      opacity: 0.75;
+    }
+
+    body[data-theme="karaoke"] #editor::selection,
+    #editor-screen[data-theme="karaoke"] #editor::selection {
+      background-color: #ffffff;
+      color: #0022ff;
+      -webkit-text-stroke: 0px;
+      text-shadow: none;
+    }
+
+    body[data-theme="karaoke"] .note-title,
+    .note-item[data-theme="karaoke"] .note-title {
+      font-family: Arial, Helvetica, sans-serif;
+      font-weight: 700;
+      color: #ffffff;
+      -webkit-text-stroke: 2px #0022ff;
+      paint-order: stroke fill;
+      text-shadow: 0 0 5px rgba(0, 34, 255, 0.85);
+    }
+
+    body[data-theme="karaoke"] .page-badge,
+    #editor-screen[data-theme="karaoke"] .page-badge,
+    .note-item[data-theme="karaoke"] .page-badge {
+      border: 1.5px solid #4d6bff;
+      box-shadow: 0 0 8px rgba(0, 34, 255, 0.8);
+    }
+
+    /* --- НИЖНЯЯ ПАНЕЛЬ --- */
+    .toolbar {
+      height: 48px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      background-color: var(--bg-toolbar);
+      border-top: 1px solid var(--border-color);
+      user-select: none;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    button {
+      background: none;
+      border: none;
+      color: var(--text-main);
+      font-size: 16px;
+      font-weight: 500;
+      padding: 8px 10px;
+      cursor: pointer;
+      border-radius: 6px;
+    }
+
+    button:active {
+      background-color: var(--active-bg);
+    }
+
+    .dots-btn {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 6px 12px;
+    }
+
+    .btn-danger {
+      color: var(--danger-color);
+    }
+
+    /* --- МЕНЮ НАСТРОЕК (ТРИ ТОЧКИ) --- */
+    #settings-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 100;
+    }
+
+    #settings-sheet {
+      width: 100%;
+      max-width: 500px;
+      max-height: 85vh;
+      overflow-y: auto;
+      background-color: var(--bg-toolbar);
+      border-top: 1px solid var(--border-color);
+      border-radius: 18px 18px 0 0;
+      padding: 20px;
+      box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.4);
+      color: var(--text-main);
+    }
+
+    .settings-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-title);
+    }
+
+    .settings-section {
+      margin-bottom: 20px;
+    }
+
+    .settings-label {
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      display: block;
+    }
+
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .option-btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 12px;
+      border: 2px solid var(--border-color);
+      border-radius: 10px;
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-size: 14px;
+      font-weight: 500;
+      text-align: left;
+      justify-content: flex-start;
+    }
+
+    .option-btn.active {
+      border-color: var(--badge-bg);
+      font-weight: 700;
+    }
+
+    .font-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .font-grid .option-btn {
+      justify-content: center;
+    }
+
+    .color-swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1px solid rgba(128, 128, 128, 0.4);
+      flex-shrink: 0;
+    }
+
+    .action-btn {
+      width: 100%;
+      padding: 13px;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      background-color: var(--bg-main);
+      color: var(--text-title);
+      font-size: 15px;
+      font-weight: 600;
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .storage-status {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      text-align: center;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body data-theme="karaoke" data-font="medium">
+
+  <!-- ИНДИКАТОР ЖИВОЙ СИНХРОНИЗАЦИИ (MQTT) -->
+  <div id="status-bar" aria-live="polite">
+    <div id="dot"></div>
+    <span id="status-text">Подключение...</span>
+  </div>
+
+  <!-- ЭКРАН 1: СПИСОК СТРАНИЦ -->
+  <div id="list-screen" class="screen hidden">
+    <div id="notes-list"></div>
+    <div class="toolbar">
+      <div class="toolbar-group">
+        <button class="dots-trigger dots-btn" title="Настройки">⋮</button>
+        <button class="fullscreen-trigger" title="Во весь экран">⛶ Экран</button>
+      </div>
+      <button id="create-note-btn">+ Новая страница</button>
+    </div>
+  </div>
+
+  <!-- ЭКРАН 2: РЕДАКТОР СТРАНИЦЫ (ОТКРЫВАЕТСЯ СРАЗУ ПРИ ЗАПУСКЕ) -->
+  <div id="editor-screen" class="screen">
+    <div class="editor-wrapper">
+      <div id="editor-badge" class="page-badge">1</div>
+      <textarea id="editor" spellcheck="false"></textarea>
+    </div>
+    <div class="toolbar">
+      <button id="back-btn">← Все страницы</button>
+      <div class="toolbar-group">
+        <button id="delete-note-btn" class="btn-danger" title="Удалить">Удалить</button>
+        <button class="fullscreen-trigger" title="Во весь экран">⛶</button>
+        <button class="dots-trigger dots-btn" title="Настройки">⋮</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ВСПЛЫВАЮЩЕЕ МЕНЮ НАСТРОЕК (ТРИ ТОЧКИ) -->
+  <div id="settings-overlay" class="hidden">
+    <div id="settings-sheet">
+      <div class="settings-header">
+        <span>Настройки Живого блокнота</span>
+        <button id="close-settings-btn">Готово</button>
+      </div>
+
+      <!-- БЛОК 1: ИНДИВИДУАЛЬНЫЙ ЦВЕТ СТРАНИЦЫ -->
+      <div id="page-theme-section" class="settings-section hidden">
+        <span class="settings-label">Цвет только этой страницы</span>
+        <div class="theme-grid" id="page-theme-grid">
+          <button class="option-btn" data-page-theme="default">
+            <span>Как у блокнота</span>
+          </button>
+          <button class="option-btn" data-page-theme="karaoke">
+            <span class="color-swatch" style="background: #000000; border: 2px solid #0022ff;"></span>
+            <span>Неон / Караоке</span>
+          </button>
+          <button class="option-btn" data-page-theme="paper">
+            <span class="color-swatch" style="background: #f4f1ea;"></span>
+            <span>Бумага</span>
+          </button>
+          <button class="option-btn" data-page-theme="white">
+            <span class="color-swatch" style="background: #ffffff;"></span>
+            <span>Белый</span>
+          </button>
+          <button class="option-btn" data-page-theme="mint">
+            <span class="color-swatch" style="background: #e8f0e8;"></span>
+            <span>Зеленый</span>
+          </button>
+          <button class="option-btn" data-page-theme="dark">
+            <span class="color-swatch" style="background: #181818;"></span>
+            <span>Ночной</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- БЛОК 2: ОБЩИЙ ЦВЕТ БЛОКНОТА -->
+      <div class="settings-section">
+        <span class="settings-label">Общий цвет блокнота</span>
+        <div class="theme-grid" id="global-theme-grid">
+          <button class="option-btn" data-global-theme="karaoke">
+            <span class="color-swatch" style="background: #000000; border: 2px solid #0022ff;"></span>
+            <span>Неон / Караоке</span>
+          </button>
+          <button class="option-btn" data-global-theme="paper">
+            <span class="color-swatch" style="background: #f4f1ea;"></span>
+            <span>Бумага ридера</span>
+          </button>
+          <button class="option-btn" data-global-theme="white">
+            <span class="color-swatch" style="background: #ffffff;"></span>
+            <span>Белый лист</span>
+          </button>
+          <button class="option-btn" data-global-theme="mint">
+            <span class="color-swatch" style="background: #e8f0e8;"></span>
+            <span>Мягкий зеленый</span>
+          </button>
+          <button class="option-btn" data-global-theme="dark">
+            <span class="color-swatch" style="background: #181818;"></span>
+            <span>Ночной E-Ink</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- БЛОК 3: РАЗМЕР ШРИФТА -->
+      <div class="settings-section">
+        <span class="settings-label">Размер шрифта</span>
+        <div class="font-grid" id="font-size-grid">
+          <button class="option-btn" data-set-font="small">Мелкий</button>
+          <button class="option-btn" data-set-font="medium">Средний</button>
+          <button class="option-btn" data-set-font="large">Крупный</button>
+        </div>
+      </div>
+
+      <!-- БЛОК 4: РЕЗЕРВНАЯ КОПИЯ И СИНХРОНИЗАЦИЯ -->
+      <div class="settings-section" style="margin-bottom: 4px;">
+        <span class="settings-label">Резервная копия и облако</span>
+        <button id="export-txt-btn" class="action-btn">
+          ↓ Скачать все страницы (.txt)
+        </button>
+        <div class="storage-status" id="storage-status">
+          Живая синхронизация RTN-002 активна • Сохраняется в облако и на устройство
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /*
+       * RTN-002 + E-Ink Multi-Page Engine
+       * Сохранена 100% совместимость с топиком cherry837/rtn002/2026/live8821 и старыми устройствами!
+       */
+      const TOPIC = 'cherry837/rtn002/2026/live9932';
+      const BROKER_URL = 'wss://broker.emqx.io:8084/mqtt';
+      const STORAGE_KEY_LEGACY = 'rtn002_local_backup_v9';
+      const STORAGE_KEY_PAGES = 'rtn002_pages_v3';
+      const PAGE_SEPARATOR = '\n\n=== СТРАНИЦА ===\n\n';
+      const CLIENT_ID = 'rtn002_' + Math.random().toString(36).slice(2, 12) +
+                        '_' + Date.now().toString(36);
+
+      const listScreen = document.getElementById('list-screen');
+      const editorScreen = document.getElementById('editor-screen');
+      const notesList = document.getElementById('notes-list');
+      const editor = document.getElementById('editor');
+      const editorBadge = document.getElementById('editor-badge');
+
+      const dot = document.getElementById('dot');
+      const statusText = document.getElementById('status-text');
+
+      const createNoteBtn = document.getElementById('create-note-btn');
+      const backBtn = document.getElementById('back-btn');
+      const deleteNoteBtn = document.getElementById('delete-note-btn');
+      const fullscreenTriggers = document.querySelectorAll('.fullscreen-trigger');
+
+      const settingsOverlay = document.getElementById('settings-overlay');
+      const dotsTriggers = document.querySelectorAll('.dots-trigger');
+      const closeSettingsBtn = document.getElementById('close-settings-btn');
+      const pageThemeSection = document.getElementById('page-theme-section');
+      const pageThemeBtns = document.querySelectorAll('[data-page-theme]');
+      const globalThemeBtns = document.querySelectorAll('[data-global-theme]');
+      const fontBtns = document.querySelectorAll('[data-set-font]');
+      const exportTxtBtn = document.getElementById('export-txt-btn');
+      const themeColorMeta = document.getElementById('theme-color-meta');
+      const storageStatus = document.getElementById('storage-status');
+
+      const META_COLORS = {
+        karaoke: '#000000',
+        paper: '#f4f1ea',
+        white: '#ffffff',
+        mint: '#e8f0e8',
+        dark: '#181818'
+      };
+
+      // Состояние страниц и тем
+      let notes = [{ text: '', theme: null }];
+      let activeNoteIndex = 0; // Открываем 1-ю страницу сразу, как в Живом блокноте
+      let globalTheme = localStorage.getItem('eink_notes_theme') || 'karaoke';
+      let fontSize = localStorage.getItem('eink_notes_font') || 'medium';
+      let wakeLock = null;
+      let db = null;
+
+      // Состояние MQTT-синхронизации
+      let client = null;
+      let localUpdatedAt = 0;
+      let pendingPublish = false;
+      let publishTimer = null;
+      let reconcileTimer = null;
+      let connected = false;
+      let subscribed = false;
+      let receivedRetainedOrLiveMessage = false;
+      let userHasEdited = false;
+      let suppressInput = false;
+
+      const PUBLISH_DELAY_MS = 350;
+      const RECONCILE_WAIT_MS = 1400;
+
+      // --- СТАТУС СИНХРОНИЗАЦИИ ---
+      function setStatus(message, state) {
+        statusText.textContent = message;
+        dot.classList.toggle('online', state === 'online');
+        dot.classList.toggle('saving', state === 'saving');
+      }
+
+      // --- INDEXEDDB + LOCALSTORAGE ---
+      if (navigator.storage && navigator.storage.persist) {
+        navigator.storage.persist().then(granted => {
+          if (granted && storageStatus) {
+            storageStatus.textContent = 'Облако RTN-002 + защищённая память устройства активны';
+          }
+        }).catch(() => {});
+      }
+
+      function initDB() {
+        return new Promise((resolve) => {
+          if (!window.indexedDB) return resolve(null);
+          const req = indexedDB.open('ZhivoyBloknotDB', 1);
+          req.onupgradeneeded = (e) => {
+            const database = e.target.result;
+            if (!database.objectStoreNames.contains('notepad')) {
+              database.createObjectStore('notepad');
+            }
+          };
+          req.onsuccess = (e) => {
+            db = e.target.result;
+            resolve(db);
+          };
+          req.onerror = () => resolve(null);
+        });
+      }
+
+      function saveToIndexedDB(record) {
+        if (!db) return;
+        try {
+          const tx = db.transaction('notepad', 'readwrite');
+          tx.objectStore('notepad').put(record, 'live_state_v3');
+        } catch (_) {}
+      }
+
+      function loadFromIndexedDB() {
+        return new Promise((resolve) => {
+          if (!db) return resolve(null);
+          try {
+            const tx = db.transaction('notepad', 'readonly');
+            const req = tx.objectStore('notepad').get('live_state_v3');
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+          } catch (_) {
+            resolve(null);
+          }
+        });
+      }
+
+      // Упаковка всех страниц в единый текст для обратной совместимости с RTN-002
+      function serializeAllNotesToFlatText() {
+        if (notes.length === 0) return '';
+        if (notes.length === 1) return notes[0].text;
+        return notes.map(n => n.text).join(PAGE_SEPARATOR);
+      }
+
+      // Распаковка единого текста из облака обратно в страницы (с сохранением локальных тем страниц)
+      function parseFlatTextToNotes(flatText) {
+        if (typeof flatText !== 'string') return [{ text: '', theme: null }];
+        const parts = flatText.split(PAGE_SEPARATOR);
+        return parts.map((part, idx) => ({
+          text: part,
+          theme: (notes[idx] && notes[idx].theme) ? notes[idx].theme : null
+        }));
+      }
+
+      function saveAllLocal(updatedAt) {
+        const ts = updatedAt || localUpdatedAt || Date.now();
+        localUpdatedAt = ts;
+        const flatText = serializeAllNotesToFlatText();
+
+        const pagesRecord = {
+          notes: notes,
+          activeNoteIndex: activeNoteIndex,
+          updatedAt: ts,
+          savedAt: Date.now()
+        };
+
+        const legacyRecord = {
+          text: flatText,
+          updatedAt: ts,
+          savedAt: Date.now(),
+          version: 2
+        };
+
+        try {
+          localStorage.setItem(STORAGE_KEY_PAGES, JSON.stringify(pagesRecord));
+          localStorage.setItem(STORAGE_KEY_LEGACY, JSON.stringify(legacyRecord));
+        } catch (error) {
+          setStatus('Ошибка сохранения', 'offline');
+        }
+
+        saveToIndexedDB(pagesRecord);
+      }
+
+      // --- ПРИМЕНЕНИЕ ВХОДЯЩЕГО ТЕКСТА ИЗ ОБЛАКА ---
+      function applyRemoteText(flatText, updatedAt) {
+        if (typeof flatText !== 'string') return;
+
+        suppressInput = true;
+        const oldStart = editor.selectionStart;
+        const oldEnd = editor.selectionEnd;
+        const oldScrollTop = editor.scrollTop;
+
+        notes = parseFlatTextToNotes(flatText);
+        if (notes.length === 0) {
+          notes = [{ text: '', theme: null }];
+        }
+        if (activeNoteIndex === null || activeNoteIndex >= notes.length) {
+          activeNoteIndex = 0;
+        }
+
+        editor.value = notes[activeNoteIndex].text;
+        editorBadge.textContent = activeNoteIndex + 1;
+
+        try {
+          const length = editor.value.length;
+          editor.setSelectionRange(
+            Math.min(oldStart, length),
+            Math.min(oldEnd, length)
+          );
+        } catch (_) {}
+
+        editor.scrollTop = oldScrollTop;
+        suppressInput = false;
+
+        if (!listScreen.classList.contains('hidden')) {
+          renderList();
+        }
+        updateActiveThemeState();
+        saveAllLocal(updatedAt || Date.now());
+      }
+
+      // --- MQTT СИНХРОНИЗАЦИЯ ---
+      function normalizeMessage(raw) {
+        try {
+          const data = (typeof raw === 'string') ? JSON.parse(raw) : raw;
+          if (!data || typeof data.text !== 'string') return null;
+
+          return {
+            sender: typeof data.sender === 'string' ? data.sender : 'legacy',
+            text: data.text,
+            updatedAt: Number.isFinite(Number(data.updatedAt))
+              ? Number(data.updatedAt)
+              : 0
+          };
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function makePayload() {
+        return JSON.stringify({
+          sender: CLIENT_ID,
+          text: serializeAllNotesToFlatText(),
+          updatedAt: localUpdatedAt || Date.now(),
+          version: 2
+        });
+      }
+
+      function publishNow() {
+        clearTimeout(publishTimer);
+
+        if (!client || !client.connected || !subscribed) {
+          pendingPublish = true;
+          setStatus('Офлайн — сохранено', 'saving');
+          return;
+        }
+
+        const flatText = serializeAllNotesToFlatText();
+        if (!flatText && !userHasEdited && !localUpdatedAt) {
+          pendingPublish = false;
+          setStatus('Онлайн', 'online');
+          return;
+        }
+
+        try {
+          client.publish(TOPIC, makePayload(), { qos: 1, retain: true }, (error) => {
+            if (error) {
+              pendingPublish = true;
+              setStatus('Ошибка отправки', 'offline');
+              return;
+            }
+            pendingPublish = false;
+            userHasEdited = false;
+            setStatus('Онлайн', 'online');
+          });
+        } catch (_) {
+          pendingPublish = true;
+          setStatus('Ошибка отправки', 'offline');
+        }
+      }
+
+      function schedulePublish() {
+        pendingPublish = true;
+        setStatus(connected ? 'Синхронизация...' : 'Офлайн — сохранено', 'saving');
+        clearTimeout(publishTimer);
+        publishTimer = setTimeout(publishNow, PUBLISH_DELAY_MS);
+      }
+
+      function handleRemoteMessage(raw) {
+        const data = normalizeMessage(raw);
+        if (!data || data.sender === CLIENT_ID) return;
+
+        receivedRetainedOrLiveMessage = true;
+
+        if (data.updatedAt === 0) {
+          if (!localUpdatedAt && !userHasEdited) {
+            applyRemoteText(data.text, Date.now());
+            pendingPublish = false;
+            setStatus(connected ? 'Онлайн' : 'Офлайн', connected ? 'online' : 'offline');
+          } else if (localUpdatedAt || userHasEdited) {
+            schedulePublish();
+          }
+          return;
+        }
+
+        if (data.updatedAt > localUpdatedAt && !userHasEdited) {
+          applyRemoteText(data.text, data.updatedAt);
+          pendingPublish = false;
+          setStatus(connected ? 'Онлайн' : 'Офлайн', connected ? 'online' : 'offline');
+          return;
+        }
+
+        if (data.updatedAt > localUpdatedAt && userHasEdited) {
+          return;
+        }
+
+        if (localUpdatedAt > data.updatedAt) {
+          schedulePublish();
+        }
+      }
+
+      function connectMQTT() {
+        if (typeof mqtt === 'undefined') {
+          setStatus('Офлайн (нет MQTT)', 'offline');
+          return;
+        }
+
+        setStatus('Подключение...', 'offline');
+
+        try {
+          client = mqtt.connect(BROKER_URL, {
+            clientId: CLIENT_ID,
+            clean: true,
+            connectTimeout: 10000,
+            reconnectPeriod: 3000,
+            keepalive: 30,
+            resubscribe: true,
+            protocolVersion: 4
+          });
+        } catch (_) {
+          setStatus('Ошибка подключения', 'offline');
+          return;
+        }
+
+        client.on('connect', () => {
+          connected = true;
+          subscribed = false;
+          receivedRetainedOrLiveMessage = false;
+          setStatus('Синхронизация...', 'saving');
+
+          client.subscribe(TOPIC, { qos: 1 }, (error) => {
+            if (error) {
+              setStatus('Ошибка подписки', 'offline');
+              return;
+            }
+
+            subscribed = true;
+
+            clearTimeout(reconcileTimer);
+            reconcileTimer = setTimeout(() => {
+              if (!connected || !subscribed) return;
+
+              if (!receivedRetainedOrLiveMessage) {
+                if (localUpdatedAt || serializeAllNotesToFlatText() || userHasEdited) {
+                  schedulePublish();
+                } else {
+                  setStatus('Онлайн', 'online');
+                }
+              } else if (pendingPublish) {
+                publishNow();
+              } else {
+                setStatus('Онлайн', 'online');
+              }
+            }, RECONCILE_WAIT_MS);
+          });
+        });
+
+        client.on('message', (topic, message) => {
+          if (topic !== TOPIC) return;
+          handleRemoteMessage(message.toString());
+        });
+
+        client.on('reconnect', () => {
+          connected = false;
+          subscribed = false;
+          setStatus('Переподключение...', 'offline');
+        });
+
+        client.on('offline', () => {
+          connected = false;
+          subscribed = false;
+          setStatus('Офлайн — локально', 'saving');
+        });
+
+        client.on('close', () => {
+          connected = false;
+          subscribed = false;
+          setStatus('Офлайн — локально', 'saving');
+        });
+
+        client.on('error', () => {
+          setStatus('Ошибка связи', 'offline');
+        });
+      }
+
+      // --- ТЕМЫ И РАЗМЕР ШРИФТА ---
+      function applyGlobalTheme(themeName) {
+        globalTheme = themeName;
+        document.body.setAttribute('data-theme', themeName);
+        localStorage.setItem('eink_notes_theme', themeName);
+        updateActiveThemeState();
+      }
+
+      function applyFontSize(sizeName) {
+        fontSize = sizeName;
+        document.body.setAttribute('data-font', sizeName);
+        localStorage.setItem('eink_notes_font', sizeName);
+        fontBtns.forEach(btn => {
+          btn.classList.toggle('active', btn.getAttribute('data-set-font') === sizeName);
+        });
+      }
+
+      function updateActiveThemeState() {
+        globalThemeBtns.forEach(btn => {
+          btn.classList.toggle('active', btn.getAttribute('data-global-theme') === globalTheme);
+        });
+
+        if (activeNoteIndex !== null && notes[activeNoteIndex] && !editorScreen.classList.contains('hidden')) {
+          const pageTheme = notes[activeNoteIndex].theme;
+          if (pageTheme) {
+            editorScreen.setAttribute('data-theme', pageTheme);
+            if (themeColorMeta) themeColorMeta.setAttribute('content', META_COLORS[pageTheme] || META_COLORS[globalTheme]);
+          } else {
+            editorScreen.removeAttribute('data-theme');
+            if (themeColorMeta) themeColorMeta.setAttribute('content', META_COLORS[globalTheme]);
+          }
+
+          const currentKey = pageTheme || 'default';
+          pageThemeBtns.forEach(btn => {
+            btn.classList.toggle('active', btn.getAttribute('data-page-theme') === currentKey);
+          });
+        } else {
+          editorScreen.removeAttribute('data-theme');
+          if (themeColorMeta) themeColorMeta.setAttribute('content', META_COLORS[globalTheme]);
+        }
+      }
+
+      // --- МЕНЮ ТРЕХ ТОЧЕК ---
+      dotsTriggers.forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (activeNoteIndex !== null && !editorScreen.classList.contains('hidden')) {
+            pageThemeSection.classList.remove('hidden');
+          } else {
+            pageThemeSection.classList.add('hidden');
+          }
+          updateActiveThemeState();
+          settingsOverlay.classList.remove('hidden');
+        });
+      });
+
+      closeSettingsBtn.addEventListener('click', () => {
+        settingsOverlay.classList.add('hidden');
+      });
+
+      settingsOverlay.addEventListener('click', (e) => {
+        if (e.target === settingsOverlay) {
+          settingsOverlay.classList.add('hidden');
+        }
+      });
+
+      globalThemeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          applyGlobalTheme(btn.getAttribute('data-global-theme'));
+        });
+      });
+
+      pageThemeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (activeNoteIndex === null) return;
+          const val = btn.getAttribute('data-page-theme');
+          notes[activeNoteIndex].theme = (val === 'default') ? null : val;
+          saveAllLocal();
+          updateActiveThemeState();
+        });
+      });
+
+      fontBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          applyFontSize(btn.getAttribute('data-set-font'));
+        });
+      });
+
+      // --- ЭКСПОРТ ВСЕХ СТРАНИЦ В .TXT ---
+      exportTxtBtn.addEventListener('click', () => {
+        if (notes.length === 0 || (notes.length === 1 && !notes[0].text.trim())) {
+          alert('В блокноте пока нет текста для сохранения.');
+          return;
+        }
+        const content = notes.map((note, idx) => {
+          return `=== СТРАНИЦА ${idx + 1} ===\n${note.text.trim()}`;
+        }).join('\n\n' + '-'.repeat(30) + '\n\n');
+
+        const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dateStr = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `zhivoy-bloknot-${dateStr}.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      });
+
+      // --- УПРАВЛЕНИЕ СТРАНИЦАМИ И РЕДАКТОРОМ ---
+      function escapeHtml(str) {
+        return str.replace(/[&<>"']/g, tag => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;'
+        }[tag]));
+      }
+
+      function renderList() {
+        notesList.innerHTML = '';
+
+        if (notes.length === 0) {
+          notesList.innerHTML = '<div class="empty-state">Страниц пока нет.<br>Нажмите «+ Новая страница» внизу.</div>';
+          return;
+        }
+
+        notes.forEach((note, index) => {
+          const lines = note.text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+          const title = lines[0] || 'Пустая страница';
+          const preview = lines[1] || 'Нет дополнительного текста';
+
+          const item = document.createElement('div');
+          item.className = 'note-item';
+          if (note.theme) {
+            item.setAttribute('data-theme', note.theme);
+          }
+          item.innerHTML = `
+            <div class="page-badge">${index + 1}</div>
+            <div class="note-content">
+              <div class="note-title">${escapeHtml(title)}</div>
+              <div class="note-preview">${escapeHtml(preview)}</div>
+            </div>
+          `;
+
+          item.addEventListener('click', () => openNote(index));
+          notesList.appendChild(item);
+        });
+      }
+
+      function openNote(index) {
+        activeNoteIndex = index;
+        suppressInput = true;
+        editor.value = notes[index].text;
+        suppressInput = false;
+        editorBadge.textContent = index + 1;
+        listScreen.classList.add('hidden');
+        editorScreen.classList.remove('hidden');
+        updateActiveThemeState();
+        requestWakeLock();
+      }
+
+      function closeNoteToList() {
+        if (activeNoteIndex !== null && notes.length > 1 && notes[activeNoteIndex].text.trim() === '') {
+          notes.splice(activeNoteIndex, 1);
+          userHasEdited = true;
+          saveAllLocal(Date.now());
+          schedulePublish();
+        }
+        activeNoteIndex = null;
+        editorScreen.classList.add('hidden');
+        listScreen.classList.remove('hidden');
+        updateActiveThemeState();
+        renderList();
+      }
+
+      createNoteBtn.addEventListener('click', () => {
+        notes.push({ text: '', theme: null });
+        const newIndex = notes.length - 1;
+        userHasEdited = true;
+        saveAllLocal(Date.now());
+        schedulePublish();
+        openNote(newIndex);
+        editor.focus();
+      });
+
+      editor.addEventListener('input', () => {
+        if (suppressInput) return;
+        if (activeNoteIndex === null) {
+          notes = [{ text: '', theme: null }];
+          activeNoteIndex = 0;
+        }
+
+        notes[activeNoteIndex].text = editor.value;
+        userHasEdited = true;
+        const now = Date.now();
+        saveAllLocal(now);
+        schedulePublish();
+        requestWakeLock();
+      });
+
+      backBtn.addEventListener('click', closeNoteToList);
+
+      deleteNoteBtn.addEventListener('click', () => {
+        if (activeNoteIndex === null) return;
+        notes.splice(activeNoteIndex, 1);
+        if (notes.length === 0) {
+          notes = [{ text: '', theme: null }];
+        }
+        userHasEdited = true;
+        saveAllLocal(Date.now());
+        schedulePublish();
+
+        activeNoteIndex = null;
+        editorScreen.classList.add('hidden');
+        listScreen.classList.remove('hidden');
+        updateActiveThemeState();
+        renderList();
+      });
+
+      // --- СИНХРОНИЗАЦИЯ МЕЖДУ ВКЛАДКАМИ ОДНОГО БРАУЗЕРА ---
+      window.addEventListener('storage', (event) => {
+        if (event.key !== STORAGE_KEY_LEGACY || !event.newValue) return;
+        try {
+          const otherTab = JSON.parse(event.newValue);
+          const otherTime = Number(otherTab.updatedAt) || 0;
+          if (typeof otherTab.text === 'string' &&
+              otherTime > localUpdatedAt &&
+              !userHasEdited) {
+            applyRemoteText(otherTab.text, otherTime);
+          }
+        } catch (_) {}
+      });
+
+      // --- ПОЛНЫЙ ЭКРАН (ДВОЙНОЙ ТАП + КНОПКА) И ЗАЩИТА ОТ СНА ---
+      async function requestWakeLock() {
+        try {
+          if ('wakeLock' in navigator && !wakeLock) {
+            wakeLock = await navigator.wakeLock.request('screen');
+            wakeLock.addEventListener('release', () => { wakeLock = null; });
+          }
+        } catch (_) {}
+      }
+
+      function toggleFullScreen() {
+        requestWakeLock();
+        if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+          const root = document.documentElement;
+          if (root.requestFullscreen) {
+            root.requestFullscreen().catch(() => {});
+          } else if (root.webkitRequestFullscreen) {
+            root.webkitRequestFullscreen();
+          }
+        } else {
+          if (document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+          } else if (document.webkitExitFullscreen) {
+            document.webkitExitFullscreen();
+          }
+        }
+      }
+
+      fullscreenTriggers.forEach(btn => btn.addEventListener('click', toggleFullScreen));
+      editor.addEventListener('dblclick', toggleFullScreen);
+
+      let lastTap = 0;
+      editor.addEventListener('touchend', (event) => {
+        const now = Date.now();
+        const elapsed = now - lastTap;
+        if (elapsed > 0 && elapsed < 300) {
+          event.preventDefault();
+          toggleFullScreen();
+        }
+        lastTap = now;
+      }, { passive: false });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          requestWakeLock();
+        } else {
+          saveAllLocal();
+        }
+      });
+
+      window.addEventListener('beforeunload', () => saveAllLocal());
+      window.addEventListener('pagehide', () => {
+        saveAllLocal();
+        if (client && client.connected && subscribed && pendingPublish) {
+          try {
+            client.publish(TOPIC, makePayload(), { qos: 1, retain: true });
+          } catch (_) {}
+        }
+      });
+
+      // --- ЗАПУСК И ВОССТАНОВЛЕНИЕ ---
+      async function bootstrap() {
+        applyGlobalTheme(globalTheme);
+        applyFontSize(fontSize);
+
+        await initDB();
+
+        let restored = false;
+        try {
+          const rawPages = localStorage.getItem(STORAGE_KEY_PAGES);
+          if (rawPages) {
+            const parsed = JSON.parse(rawPages);
+            if (parsed && Array.isArray(parsed.notes) && parsed.notes.length > 0) {
+              notes = parsed.notes.map(n => ({ text: n.text || '', theme: n.theme || null }));
+              localUpdatedAt = Number(parsed.updatedAt) || 0;
+              restored = true;
+            }
+          }
+        } catch (_) {}
+
+        if (!restored) {
+          const dbRecord = await loadFromIndexedDB();
+          if (dbRecord && Array.isArray(dbRecord.notes) && dbRecord.notes.length > 0) {
+            notes = dbRecord.notes.map(n => ({ text: n.text || '', theme: n.theme || null }));
+            localUpdatedAt = Number(dbRecord.updatedAt) || 0;
+            restored = true;
+          }
+        }
+
+        if (!restored) {
+          try {
+            const rawLegacy = localStorage.getItem(STORAGE_KEY_LEGACY);
+            if (rawLegacy) {
+              const legacy = JSON.parse(rawLegacy);
+              if (legacy && typeof legacy.text === 'string') {
+                notes = parseFlatTextToNotes(legacy.text);
+                localUpdatedAt = Number(legacy.updatedAt) || 0;
+                restored = true;
+              }
+            }
+          } catch (_) {}
+        }
+
+        if (notes.length === 0) {
+          notes = [{ text: '', theme: null }];
+        }
+
+        activeNoteIndex = 0;
+        suppressInput = true;
+        editor.value = notes[0].text;
+        suppressInput = false;
+        editorBadge.textContent = '1';
+        updateActiveThemeState();
+
+        if (restored && localUpdatedAt) {
+          setStatus('Локальная копия загружена', 'saving');
+        }
+
+        connectMQTT();
+      }
+
+      bootstrap();
+    })();
+  </script>
+</body>
+</html>
