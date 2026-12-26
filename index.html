@@ -1,3 +1,4 @@
+ 19
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -8,25 +9,25 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta id="theme-color-meta" name="theme-color" content="#000000">
   <meta name="robots" content="noindex, nofollow">
-  <title>V9</title>
+  <title>Личный блокнот</title>
 
-  <!-- MQTT over WebSocket. Оригинальный брокер и топик RTN-002 сохранены для полной совместимости -->
+  <!-- MQTT over WebSocket. Выделенный независимый топик -->
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 
   <style>
     :root,
     [data-theme="karaoke"] {
       --bg-main: #000000;
-      --bg-toolbar: #0a0c1a;
-      --border-color: #162266;
+      --bg-toolbar: #120a1a;
+      --border-color: #3d1666;
       --text-main: #ffffff;
       --text-title: #ffffff;
-      --text-muted: #7b8cff;
-      --badge-bg: #0022ff;
+      --text-muted: #b87bff;
+      --badge-bg: #8a2be2;
       --badge-text: #ffffff;
-      --active-bg: #131c4d;
+      --active-bg: #2c134d;
       --danger-color: #ff5c5c;
-      --status-bg: rgba(10, 12, 26, 0.92);
+      --status-bg: rgba(18, 10, 26, 0.92);
     }
 
     [data-theme="paper"] {
@@ -135,32 +136,12 @@
     }
 
     /* --- ПЛАВАЮЩИЙ ИНДИКАТОР СТАТУСА СИНХРОНИЗАЦИИ --- */
-    #status-bar  {  
-      display: none; /* Эта строчка полностью скроет надпись и точку */
-      position: fixed;
-      /* ... остальной код можно не трогать ... */
-    }
-
-      position: fixed;
-      bottom: 12px;
-      right: 12px;
-      z-index: 10;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 16px;
-      color: #76ff03;
-      background: rgba(5, 3, 0, 0.886);
-      padding: 6px 12px;
-      border-radius: 20px;
-      pointer-events: none;
-    }
-
+    #status-bar {
+      display: none;
       position: fixed;
       top: 12px;
       right: 14px;
       z-index: 50;
-      display: flex;
       align-items: center;
       gap: 8px;
       font-size: 13px;
@@ -311,37 +292,37 @@
       font-weight: normal;
     }
 
-    /* --- ЭФФЕКТ СИНЕЙ ОБВОДКИ КАК НА ФОТО (ТЕМА KARAOKE) --- */
+    /* --- ЭФФЕКТ ФИОЛЕТОВОЙ ОБВОДКИ (ТЕМА KARAOKE) --- */
     body[data-theme="karaoke"] #editor,
     #editor-screen[data-theme="karaoke"] #editor {
       font-family: Arial, Helvetica, sans-serif;
       font-weight: 700;
       color: #ffffff;
-      -webkit-text-stroke: var(--karaoke-stroke, 2.6px) #0022ff;
+      -webkit-text-stroke: var(--karaoke-stroke, 2.6px) #7b1fa2;
       paint-order: stroke fill;
-      text-shadow: 0 0 6px rgba(0, 34, 255, 0.9);
+      text-shadow: 0 0 7px rgba(155, 48, 255, 0.9);
       caret-color: #ffffff;
     }
 
     body[data-theme="karaoke"] #editor::first-line,
     #editor-screen[data-theme="karaoke"] #editor::first-line {
-      -webkit-text-stroke: calc(var(--karaoke-stroke, 2.6px) + 0.6px) #0022ff;
+      -webkit-text-stroke: calc(var(--karaoke-stroke, 2.6px) + 0.6px) #7b1fa2;
       paint-order: stroke fill;
-      text-shadow: 0 0 8px rgba(0, 34, 255, 0.95);
+      text-shadow: 0 0 9px rgba(155, 48, 255, 0.95);
     }
 
     body[data-theme="karaoke"] #editor::placeholder,
     #editor-screen[data-theme="karaoke"] #editor::placeholder {
-      -webkit-text-stroke: 1.5px #0018a8;
+      -webkit-text-stroke: 1.5px #5e1780;
       paint-order: stroke fill;
-      color: #cfd6ff;
+      color: #e6cfff;
       opacity: 0.75;
     }
 
     body[data-theme="karaoke"] #editor::selection,
     #editor-screen[data-theme="karaoke"] #editor::selection {
       background-color: #ffffff;
-      color: #0022ff;
+      color: #7b1fa2;
       -webkit-text-stroke: 0px;
       text-shadow: none;
     }
@@ -351,16 +332,16 @@
       font-family: Arial, Helvetica, sans-serif;
       font-weight: 700;
       color: #ffffff;
-      -webkit-text-stroke: 2px #0022ff;
+      -webkit-text-stroke: 2px #7b1fa2;
       paint-order: stroke fill;
-      text-shadow: 0 0 5px rgba(0, 34, 255, 0.85);
+      text-shadow: 0 0 6px rgba(155, 48, 255, 0.85);
     }
 
     body[data-theme="karaoke"] .page-badge,
     #editor-screen[data-theme="karaoke"] .page-badge,
     .note-item[data-theme="karaoke"] .page-badge {
-      border: 1.5px solid #4d6bff;
-      box-shadow: 0 0 8px rgba(0, 34, 255, 0.8);
+      border: 1.5px solid #b87bff;
+      box-shadow: 0 0 8px rgba(155, 48, 255, 0.85);
     }
 
     /* --- НИЖНЯЯ ПАНЕЛЬ --- */
@@ -566,7 +547,7 @@
   <div id="settings-overlay" class="hidden">
     <div id="settings-sheet">
       <div class="settings-header">
-        <span>Настройки V9</span>
+        <span>Настройки Личного блокнота</span>
         <button id="close-settings-btn">Готово</button>
       </div>
 
@@ -578,8 +559,8 @@
             <span>Как у блокнота</span>
           </button>
           <button class="option-btn" data-page-theme="karaoke">
-            <span class="color-swatch" style="background: #000000; border: 2px solid #0022ff;"></span>
-            <span>Неон / Караоке</span>
+            <span class="color-swatch" style="background: #000000; border: 2px solid #8a2be2;"></span>
+            <span>Фиолетовый неон</span>
           </button>
           <button class="option-btn" data-page-theme="paper">
             <span class="color-swatch" style="background: #f4f1ea;"></span>
@@ -605,8 +586,8 @@
         <span class="settings-label">Общий цвет блокнота</span>
         <div class="theme-grid" id="global-theme-grid">
           <button class="option-btn" data-global-theme="karaoke">
-            <span class="color-swatch" style="background: #000000; border: 2px solid #0022ff;"></span>
-            <span>Неон / Караоке</span>
+            <span class="color-swatch" style="background: #000000; border: 2px solid #8a2be2;"></span>
+            <span>Фиолетовый неон</span>
           </button>
           <button class="option-btn" data-global-theme="paper">
             <span class="color-swatch" style="background: #f4f1ea;"></span>
@@ -640,11 +621,14 @@
       <!-- БЛОК 4: РЕЗЕРВНАЯ КОПИЯ И СИНХРОНИЗАЦИЯ -->
       <div class="settings-section" style="margin-bottom: 4px;">
         <span class="settings-label">Резервная копия и облако</span>
+        <button id="copy-all-btn" class="action-btn">
+          📋 Скопировать весь текст
+        </button>
         <button id="export-txt-btn" class="action-btn">
           ↓ Скачать все страницы (.txt)
         </button>
         <div class="storage-status" id="storage-status">
-          Живая синхронизация RTN-002 активна • Сохраняется в облако и на устройство
+          Автономная облачная синхронизация активна • Сохраняется в облако и на устройство
         </div>
       </div>
     </div>
@@ -655,15 +639,17 @@
       'use strict';
 
       /*
-       * RTN-002 + E-Ink Multi-Page Engine
-       * Сохранена 100% совместимость с топиком cherry837/rtn002/2026/live8821 и старыми устройствами!
+       * Независимая конфигурация Личного блокнота (не пересекается с оригиналом)
        */
-      const TOPIC = 'cherry837/rtn002/2026/clone_notebook_9932';
+      const TOPIC = 'cherry837/personal_purple/2026/live4419';
       const BROKER_URL = 'wss://broker.emqx.io:8084/mqtt';
-      const STORAGE_KEY_LEGACY = 'v9_local_backup_v9';
-      const STORAGE_KEY_PAGES = 'v9*_pages_v9';
+      const STORAGE_KEY_LEGACY = 'purple_clone_local_backup_v1';
+      const STORAGE_KEY_PAGES = 'purple_clone_pages_v1';
+      const THEME_STORAGE_KEY = 'purple_clone_theme';
+      const FONT_STORAGE_KEY = 'purple_clone_font';
+      const DB_NAME = 'LichnyBloknotPurpleDB';
       const PAGE_SEPARATOR = '\n\n=== СТРАНИЦА ===\n\n';
-      const CLIENT_ID = 'v9_' + Math.random().toString(36).slice(2, 12) +
+      const CLIENT_ID = 'pc_' + Math.random().toString(36).slice(2, 12) +
                         '_' + Date.now().toString(36);
 
       const listScreen = document.getElementById('list-screen');
@@ -687,6 +673,7 @@
       const pageThemeBtns = document.querySelectorAll('[data-page-theme]');
       const globalThemeBtns = document.querySelectorAll('[data-global-theme]');
       const fontBtns = document.querySelectorAll('[data-set-font]');
+      const copyAllBtn = document.getElementById('copy-all-btn');
       const exportTxtBtn = document.getElementById('export-txt-btn');
       const themeColorMeta = document.getElementById('theme-color-meta');
       const storageStatus = document.getElementById('storage-status');
@@ -701,9 +688,9 @@
 
       // Состояние страниц и тем
       let notes = [{ text: '', theme: null }];
-      let activeNoteIndex = 0; // Открываем 1-ю страницу сразу, как в Живом блокноте
-      let globalTheme = localStorage.getItem('eink_notes_theme') || 'karaoke';
-      let fontSize = localStorage.getItem('eink_notes_font') || 'medium';
+      let activeNoteIndex = 0;
+      let globalTheme = localStorage.getItem(THEME_STORAGE_KEY) || 'karaoke';
+      let fontSize = localStorage.getItem(FONT_STORAGE_KEY) || 'medium';
       let wakeLock = null;
       let db = null;
 
@@ -733,7 +720,7 @@
       if (navigator.storage && navigator.storage.persist) {
         navigator.storage.persist().then(granted => {
           if (granted && storageStatus) {
-            storageStatus.textContent = 'Облако RTN-002 + защищённая память устройства активны';
+            storageStatus.textContent = 'Облако + защищённая память устройства активны';
           }
         }).catch(() => {});
       }
@@ -741,7 +728,7 @@
       function initDB() {
         return new Promise((resolve) => {
           if (!window.indexedDB) return resolve(null);
-          const req = indexedDB.open('BloknotCloneDB', 1);
+          const req = indexedDB.open(DB_NAME, 1);
           req.onupgradeneeded = (e) => {
             const database = e.target.result;
             if (!database.objectStoreNames.contains('notepad')) {
@@ -760,7 +747,7 @@
         if (!db) return;
         try {
           const tx = db.transaction('notepad', 'readwrite');
-          tx.objectStore('notepad').put(record, 'live_state_v3');
+          tx.objectStore('notepad').put(record, 'live_state_purple_v1');
         } catch (_) {}
       }
 
@@ -769,7 +756,7 @@
           if (!db) return resolve(null);
           try {
             const tx = db.transaction('notepad', 'readonly');
-            const req = tx.objectStore('notepad').get('live_state_v3');
+            const req = tx.objectStore('notepad').get('live_state_purple_v1');
             req.onsuccess = () => resolve(req.result || null);
             req.onerror = () => resolve(null);
           } catch (_) {
@@ -778,14 +765,14 @@
         });
       }
 
-      // Упаковка всех страниц в единый текст для обратной совместимости с RTN-002
+      // Упаковка всех страниц в единый текст
       function serializeAllNotesToFlatText() {
         if (notes.length === 0) return '';
         if (notes.length === 1) return notes[0].text;
         return notes.map(n => n.text).join(PAGE_SEPARATOR);
       }
 
-      // Распаковка единого текста из облака обратно в страницы (с сохранением локальных тем страниц)
+      // Распаковка единого текста обратно в страницы
       function parseFlatTextToNotes(flatText) {
         if (typeof flatText !== 'string') return [{ text: '', theme: null }];
         const parts = flatText.split(PAGE_SEPARATOR);
@@ -1050,14 +1037,14 @@
       function applyGlobalTheme(themeName) {
         globalTheme = themeName;
         document.body.setAttribute('data-theme', themeName);
-        localStorage.setItem('eink_notes_theme', themeName);
+        localStorage.setItem(THEME_STORAGE_KEY, themeName);
         updateActiveThemeState();
       }
 
       function applyFontSize(sizeName) {
         fontSize = sizeName;
         document.body.setAttribute('data-font', sizeName);
-        localStorage.setItem('eink_notes_font', sizeName);
+        localStorage.setItem(FONT_STORAGE_KEY, sizeName);
         fontBtns.forEach(btn => {
           btn.classList.toggle('active', btn.getAttribute('data-set-font') === sizeName);
         });
@@ -1133,22 +1120,58 @@
         });
       });
 
+      // --- ФОРМИРОВАНИЕ ТЕКСТА ДЛЯ ЭКСПОРТА И КОПИРОВАНИЯ ---
+      function getFormattedExportContent() {
+        if (notes.length === 1) {
+          return notes[0].text.trim();
+        }
+        return notes.map((note, idx) => {
+          return `=== СТРАНИЦА ${idx + 1} ===\n${note.text.trim()}`;
+        }).join('\n\n' + '-'.repeat(30) + '\n\n');
+      }
+
+      // --- КОПИРОВАНИЕ ВСЕГО ТЕКСТА В БУФЕР ОБМЕНА ---
+      copyAllBtn.addEventListener('click', async () => {
+        if (notes.length === 0 || (notes.length === 1 && !notes[0].text.trim())) {
+          alert('В блокноте пока нет текста для копирования.');
+          return;
+        }
+        const content = getFormattedExportContent();
+        try {
+          await navigator.clipboard.writeText(content);
+          const originalLabel = copyAllBtn.textContent;
+          copyAllBtn.textContent = '✓ Скопировано в буфер!';
+          setTimeout(() => {
+            copyAllBtn.textContent = originalLabel;
+          }, 2000);
+        } catch (_) {
+          const tempArea = document.createElement('textarea');
+          tempArea.value = content;
+          document.body.appendChild(tempArea);
+          tempArea.select();
+          document.execCommand('copy');
+          document.body.removeChild(tempArea);
+          const originalLabel = copyAllBtn.textContent;
+          copyAllBtn.textContent = '✓ Скопировано в буфер!';
+          setTimeout(() => {
+            copyAllBtn.textContent = originalLabel;
+          }, 2000);
+        }
+      });
+
       // --- ЭКСПОРТ ВСЕХ СТРАНИЦ В .TXT ---
       exportTxtBtn.addEventListener('click', () => {
         if (notes.length === 0 || (notes.length === 1 && !notes[0].text.trim())) {
           alert('В блокноте пока нет текста для сохранения.');
           return;
         }
-        const content = notes.map((note, idx) => {
-          return `=== СТРАНИЦА ${idx + 1} ===\n${note.text.trim()}`;
-        }).join('\n\n' + '-'.repeat(30) + '\n\n');
-
+        const content = getFormattedExportContent();
         const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         const dateStr = new Date().toISOString().slice(0, 10);
         a.href = url;
-        a.download = `V9-${dateStr}.txt`;
+        a.download = `lichny-bloknot-${dateStr}.txt`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -1407,3 +1430,4 @@
   </script>
 </body>
 </html>
+
