@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta id="theme-color-meta" name="theme-color" content="#000000">
   <meta name="robots" content="noindex, nofollow">
-  <title>Живой блокнот</title>
+  <title>V9</title>
 
   <!-- MQTT over WebSocket. Оригинальный брокер и топик RTN-002 сохранены для полной совместимости -->
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
@@ -566,7 +566,7 @@
   <div id="settings-overlay" class="hidden">
     <div id="settings-sheet">
       <div class="settings-header">
-        <span>Настройки Живого блокнота</span>
+        <span>Настройки V9</span>
         <button id="close-settings-btn">Готово</button>
       </div>
 
@@ -658,7 +658,7 @@
        * RTN-002 + E-Ink Multi-Page Engine
        * Сохранена 100% совместимость с топиком cherry837/rtn002/2026/live8821 и старыми устройствами!
        */
-      const TOPIC = 'cherry837/rtn002/2026/live9932';
+      const TOPIC = 'cherry837/rtn002/2026/clone_notebook_9932';
       const BROKER_URL = 'wss://broker.emqx.io:8084/mqtt';
       const STORAGE_KEY_LEGACY = 'v9_local_backup_v9';
       const STORAGE_KEY_PAGES = 'v9*_pages_v9';
@@ -741,7 +741,7 @@
       function initDB() {
         return new Promise((resolve) => {
           if (!window.indexedDB) return resolve(null);
-          const req = indexedDB.open('ZhivoyBloknotDB', 1);
+          const req = indexedDB.open('BloknotCloneDB', 1);
           req.onupgradeneeded = (e) => {
             const database = e.target.result;
             if (!database.objectStoreNames.contains('notepad')) {
@@ -1148,7 +1148,7 @@
         const a = document.createElement('a');
         const dateStr = new Date().toISOString().slice(0, 10);
         a.href = url;
-        a.download = `zhivoy-bloknot-${dateStr}.txt`;
+        a.download = `V9-${dateStr}.txt`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
