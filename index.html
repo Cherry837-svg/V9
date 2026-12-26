@@ -660,10 +660,10 @@
        */
       const TOPIC = 'cherry837/rtn002/2026/live9932';
       const BROKER_URL = 'wss://broker.emqx.io:8084/mqtt';
-      const STORAGE_KEY_LEGACY = 'rtn002_local_backup_v9';
-      const STORAGE_KEY_PAGES = 'rtn002_pages_v3';
+      const STORAGE_KEY_LEGACY = 'v9_local_backup_v9';
+      const STORAGE_KEY_PAGES = 'v9*_pages_v9';
       const PAGE_SEPARATOR = '\n\n=== СТРАНИЦА ===\n\n';
-      const CLIENT_ID = 'rtn002_' + Math.random().toString(36).slice(2, 12) +
+      const CLIENT_ID = 'v9_' + Math.random().toString(36).slice(2, 12) +
                         '_' + Date.now().toString(36);
 
       const listScreen = document.getElementById('list-screen');
